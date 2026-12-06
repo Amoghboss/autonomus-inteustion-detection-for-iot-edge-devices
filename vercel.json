@@ -1,1 +1,6 @@
-{"git":{"deploymentEnabled":{"database-login":false}}}
+{
+  "$schema":"https://openapi.vercel.sh/vercel.json",
+  "framework":"fastapi",
+  "functions":{"app.py":{"includeFiles":"frontend/dist/**"}},
+  "git":{"deploymentEnabled":{"database-login":false}}
+}

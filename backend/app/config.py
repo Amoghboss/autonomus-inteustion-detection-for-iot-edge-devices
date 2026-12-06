@@ -58,7 +58,7 @@ def load_settings(strict: bool = True) -> Settings:
     """
     _load_dotenv(BASE_DIR / ".env")
 
-    env = os.environ.get("SENTINEL_ENV", "development").strip().lower()
+    env = "production" if os.environ.get("VERCEL") == "1" else os.environ.get("SENTINEL_ENV", "development").strip().lower()
     secret = os.environ.get("SENTINEL_SECRET_KEY", "").strip()
     if env == "production" and strict and len(secret) < 32:
         raise RuntimeError(
@@ -88,8 +88,8 @@ def load_settings(strict: bool = True) -> Settings:
         env=env,
         database_path=db_path,
         secret_key=secret,
-        cookie_secure=_flag("SENTINEL_COOKIE_SECURE", env == "production"),
+        cookie_secure=env == "production" or _flag("SENTINEL_COOKIE_SECURE", False),
         allowed_origins=origins,
-        trust_proxy=_flag("SENTINEL_TRUST_PROXY", False),
+        trust_proxy=_flag("SENTINEL_TRUST_PROXY", os.environ.get("VERCEL") == "1"),
         frontend_dist=dist if dist.is_dir() else None,
     )

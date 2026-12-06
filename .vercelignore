@@ -1,0 +1,8 @@
+.env
+.env.*
+.git
+.vercel
+backend/data
+backend/tests
+**/__pycache__
+**/*.pyc

@@ -40,10 +40,24 @@ copy. Keep the server bound to `127.0.0.1` for the local demo.
 - The signed-in page is the Phase 1 account view, not a live intrusion dashboard.
   The server-protected endpoint `/api/me` rejects unsigned requests.
 
-## Hosting
+## Vercel hosting and account setup
 
-This package is tested locally and was not deployed. This local SQLite file is
-not suitable for persistent accounts on Vercel's ephemeral function filesystem.
-A Vercel version needs a durable database, HTTPS, production cookies, and a
-server-side secret. Do not upload the SQLite file, passwords, or `.env` to GitHub.
-The earlier Chrome warning must be dealt with separately through the site owner's review process.
+Vercel uses the dedicated Turso database instead of the local SQLite file. When
+running on Vercel, the app requires private `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`,
+and `SENTINEL_SECRET_KEY` variables. Production requires HTTPS and uses Secure cookies.
+Do not commit any of those values, an .env file, or a database export.
+
+To create an administrator directly in the hosted database, from the repository
+root in PowerShell:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npx --yes vercel@latest link --scope amoghboss-projects --project autonomus-inteustion-detection-for-iot-edge-devices
+npx --yes vercel@latest env run -e production -- .\.venv\Scripts\python.exe -m backend.app.cli create-admin --username amogh --email admin@example.com
+```
+
+Replace the example email. Choose your password at the hidden terminal prompt.
+The CLI only needs database credentials; the sensitive signing key stays in
+Vercel. Keep branch auto-deploy disabled until you intentionally change the
+deployment workflow.

@@ -40,7 +40,31 @@ CREATE INDEX IF NOT EXISTS idx_failures_ident ON login_failures(identifier, ts);
 """
 
 
-def connect(path: Path) -> sqlite3.Connection:
+def _turso_credentials() -> tuple[str, str] | None:
+    url = os.environ.get("TURSO_DATABASE_URL", "").strip()
+    token = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+    if bool(url) != bool(token):
+        raise RuntimeError("Both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be set.")
+    if url:
+        return url, token
+    if os.environ.get("VERCEL") == "1":
+        raise RuntimeError(
+            "Connect a Turso database to this Vercel project so account data is stored durably."
+        )
+    return None
+
+
+def connect(path: Path):
+    credentials = _turso_credentials()
+    if credentials:
+        import turso_serverless
+
+        url, token = credentials
+        conn = turso_serverless.connect(url, auth_token=token, isolation_level=None)
+        conn.row_factory = turso_serverless.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
     # Autocommit mode; every statement we run is a single atomic write.
     # check_same_thread=False because FastAPI may hop threads inside one request.
     conn = sqlite3.connect(str(path), timeout=10, isolation_level=None, check_same_thread=False)
@@ -50,7 +74,25 @@ def connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
+def integrity_errors() -> tuple[type[BaseException], ...]:
+    errors: tuple[type[BaseException], ...] = (sqlite3.IntegrityError,)
+    try:
+        import turso_serverless
+    except ImportError:
+        return errors
+    return (*errors, turso_serverless.IntegrityError)
+
+
 def init_db(path: Path) -> None:
+    if _turso_credentials():
+        # The remote database is durable; only connection-local SQLite settings are applied.
+        conn = connect(path)
+        try:
+            conn.executescript(SCHEMA)
+        finally:
+            conn.close()
+        return
+
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.chmod(path.parent, 0o700)

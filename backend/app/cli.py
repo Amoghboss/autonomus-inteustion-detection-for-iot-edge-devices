@@ -12,7 +12,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
-import sqlite3
+
 import sys
 
 from . import db, security
@@ -56,7 +56,7 @@ def create_admin(args: argparse.Namespace) -> None:
             "INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
             (username, email, security.hash_password(password)),
         )
-    except sqlite3.IntegrityError:
+    except db.integrity_errors():
         _fail("a user with that username or email already exists.")
     finally:
         conn.close()
