@@ -4,22 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f6fc">
-  <meta name="description" content="Sentinel — Autonomous Security Intelligence. Animated sign-in preview.">
+  <meta name="description" content="Sentinel — Autonomous Security Intelligence. Database-backed sign-in.">
   <title>Sign in · Sentinel</title>
-  <script>
-    (() => {
-      let seen = false;
-      try { seen = sessionStorage.getItem('sentinel.intro.v2') === 'seen'; } catch {}
-      try { document.documentElement.classList.toggle('motion-paused', localStorage.getItem('sentinel.motion') === 'paused'); } catch {}
-      if (!seen && !document.documentElement.classList.contains('motion-paused') && !matchMedia('(prefers-reduced-motion: reduce)').matches && Element.prototype.animate) {
-        document.documentElement.classList.add('opening');
-        window.introWatchdog = setTimeout(() => {
-          if (window.finishSentinelIntro) window.finishSentinelIntro();
-          else document.documentElement.classList.remove('opening');
-        }, 3900);
-      }
-    })();
-  </script>
+  <script src="/opening.js"></script>
   <style>
     :root { color-scheme: light; --ink: #10243e; --muted: #53657e; --accent: #255bd7; }
     * { box-sizing: border-box; }
@@ -228,6 +215,8 @@ html.motion-paused .network-field::after { animation-play-state: paused !importa
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
 
+    #notice.error { color: #9c2725; }
+    .primary:disabled { opacity: .67; cursor: wait; }
   </style>
 </head>
 <body>
@@ -436,6 +425,8 @@ html.motion-paused .network-field::after { animation-play-state: paused !importa
     @media (prefers-reduced-motion: reduce) {
       .sentinel-shield.assembling *, .sentinel-shield.replaying * { animation: none !important; }
     }
+    #notice.error { color: #9c2725; }
+    .primary:disabled { opacity: .67; cursor: wait; }
   </style>
   <path class="snt-wash" fill="url(#sentinelShieldWash)" d="M340 75.6 228.7 117v98.7c0 76 38.2 128.6 111.3 158 73.2-29.4 110.2-82 110.2-158V117Z"/>
   <g stroke="#0d203a" stroke-width="10.4" stroke-linecap="round" stroke-linejoin="round">
@@ -474,15 +465,15 @@ html.motion-paused .network-field::after { animation-play-state: paused !importa
       <div class="rest" id="content">
         <div class="rule"></div>
         <h1 tabindex="-1" class="entry" id="heading">Sign in</h1>
-        <form id="login" method="dialog">
+        <form id="login" method="post" action="/api/auth/login">
           <div class="field entry" style="--delay: 55ms">
-            <label for="email">Email address</label>
-            <input class="control" type="email" id="email" placeholder="you@example.com" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <label for="email">Username or email</label>
+            <input class="control" type="text" id="email" maxlength="254" placeholder="Enter your username or email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
           </div>
           <div class="field entry" style="--delay: 95ms">
             <label for="password">Password</label>
             <div class="input-wrap">
-              <input class="control" type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
+              <input class="control" type="password" id="password" maxlength="1024" placeholder="Enter your password" autocomplete="current-password" required>
               <button type="button" class="eye" id="show" aria-label="Show password" title="Show password">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.7"/><path id="slash" d="m4 3 16 18" hidden/>
@@ -491,22 +482,21 @@ html.motion-paused .network-field::after { animation-play-state: paused !importa
             </div>
           </div>
           <div class="options entry" style="--delay: 135ms">
-            <label class="remember"><input type="checkbox" id="remember">Remember my email</label>
+            <label class="remember"><input type="checkbox" id="remember">Keep me signed in</label>
             <button type="button" class="text-button" id="forgot">Forgot password?</button>
           </div>
           <button class="primary entry" style="--delay: 175ms" type="submit">Sign in</button>
         </form>
-        <form id="recovery" method="dialog" hidden>
-          <p class="recovery-copy">Try the reset flow with a sample email address.</p>
-          <div class="field">
-            <label for="reset-email">Email address</label>
-            <input class="control" type="email" id="reset-email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" required>
-          </div>
-          <button class="primary" type="submit">Preview password reset</button>
-          <button class="text-button return" type="button" id="back">Back to sign in</button>
-        </form>
+        <section id="recovery" hidden>
+          <p class="recovery-copy">Ask your SENTINEL administrator to reset your password. Self-service reset is not available.</p>
+          <button type="button" class="text-button return" id="back">Back to sign in</button>
+        </section>
+        <section id="account" hidden>
+          <p class="recovery-copy">Signed in as <strong id="account-name"></strong>.</p>
+          <button class="primary" type="button" id="sign-out">Sign out</button>
+        </section>
         <div class="notice" id="notice" role="status" aria-live="polite"></div>
-        <p class="footnote entry" style="--delay: 210ms"><strong>Interactive preview</strong><span aria-hidden="true">·</span>Use sample details.</p>
+        <p class="footnote entry" style="--delay: 210ms"><strong>Account access</strong><span aria-hidden="true">·</span>Managed by your administrator.</p>
         <div class="motion-tools entry" style="--delay: 245ms" aria-label="Animation controls" role="group" hidden>
           <button type="button" id="intro-again">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a6.6 6.6 0 1 1-.4 5 M4 2.8V7h4.3"/></svg>Replay intro
@@ -516,179 +506,10 @@ html.motion-paused .network-field::after { animation-play-state: paused !importa
             <span id="pause-label">Pause motion</span>
           </button>
         </div>
-        <noscript><p class="notice">Enable JavaScript to try the animation and form preview.</p></noscript>
+        <noscript><p class="notice">Enable JavaScript to use this sign-in page.</p></noscript>
       </div>
     </section>
   </main>
-  <script>
-    (() => {
-      const byId = id => document.getElementById(id);
-      const root = document.documentElement;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-      const crest = byId('replay');
-      const shield = crest.querySelector('.sentinel-shield');
-      const content = byId('content');
-      const heading = byId('heading');
-      const login = byId('login');
-      const recovery = byId('recovery');
-      const email = byId('email');
-      const password = byId('password');
-      const remember = byId('remember');
-      const notice = byId('notice');
-      const emailKey = 'sentinel.preview.rememberedEmail';
-      const introAnimations = [];
-      const introTimers = [];
-      let manualIntro = false;
-      let pulseTimer;
-      const replayIntro = byId('intro-again');
-      const mark = document.querySelector('.wordmark');
-      const letters = Array.from(mark.textContent, (letter, index) => {
-        const span = document.createElement('span');
-        span.setAttribute('aria-hidden', 'true');
-        span.style.setProperty('--order', index);
-        span.textContent = letter;
-        return span;
-      });
-      mark.replaceChildren(...letters);
-      function clearPulse() {
-        clearTimeout(pulseTimer);
-        shield.classList.remove('replaying');
-        root.classList.remove('responding');
-      }
-      function pulseShield() {
-        if (reduced.matches || root.classList.contains('motion-paused') || root.classList.contains('responding')) return;
-        root.classList.add('responding');
-        shield.classList.add('replaying');
-        pulseTimer = setTimeout(clearPulse, 970);
-      }
-      function syncMotionControls() {
-        const paused = root.classList.contains('motion-paused');
-        byId('pause-label').textContent = paused ? 'Resume motion' : 'Pause motion';
-        byId('pause-icon').setAttribute('d', paused ? 'M6 4l9 6-9 6Z' : 'M7 4.5v11M13 4.5v11');
-        crest.disabled = reduced.matches || paused || root.classList.contains('opening');
-        replayIntro.disabled = paused;
-        document.querySelector('.motion-tools').hidden = reduced.matches;
-      }
-      syncMotionControls();
-      byId('pause').addEventListener('click', () => {
-        clearPulse();
-        const paused = root.classList.toggle('motion-paused');
-        try { localStorage.setItem('sentinel.motion', paused ? 'paused' : 'playing'); } catch {}
-        syncMotionControls();
-      });
-
-      function finishIntro(focusHeading = false) {
-        if (!root.classList.contains('opening')) return;
-        root.classList.remove('opening', 'positioned', 'unfold');
-        clearTimeout(window.introWatchdog);
-        introTimers.splice(0).forEach(clearTimeout);
-        introAnimations.splice(0).forEach(animation => animation.cancel());
-        shield.classList.remove('assembling');
-        content.inert = false;
-        syncMotionControls();
-        try { sessionStorage.setItem('sentinel.intro.v2', 'seen'); } catch {}
-        if (manualIntro && !reduced.matches) replayIntro.focus({preventScroll: true});
-        else if (focusHeading || document.activeElement === byId('skip')) heading.focus({preventScroll: true});
-        manualIntro = false;
-      }
-      window.finishSentinelIntro = finishIntro;
-      byId('skip').addEventListener('click', () => finishIntro(true));
-      window.addEventListener('resize', () => finishIntro());
-      reduced.addEventListener('change', () => {
-        if (reduced.matches) {
-          finishIntro();
-          clearPulse();
-        }
-        syncMotionControls();
-      });
-
-      function startIntro() {
-        if (!root.classList.contains('opening')) return;
-        const midX = document.documentElement.clientWidth / 2;
-        const midY = window.innerHeight / 2;
-        const compact = window.innerWidth < 440 || window.innerHeight < 530;
-        const tagline = document.querySelector('.tagline');
-        const positions = [
-          {element: crest, y: midY - 52, scale: compact ? 2.26 : 3, reveal: 0},
-          {element: mark, y: midY + (compact ? 75 : 111), scale: compact ? 1.62 : 2.05, reveal: .21},
-          {element: tagline, y: midY + (compact ? 104 : 149), scale: compact ? 1.04 : 1.22, reveal: .42}
-        ];
-        // Measure the actual resting positions so the same elements land in the header at every width.
-        for (const {element, y, scale, reveal} of positions) {
-          const bounds = element.getBoundingClientRect();
-          const start = 'translate(' + (midX - bounds.left - bounds.width / 2) + 'px,' +
-            (y - bounds.top - bounds.height / 2) + 'px) scale(' + scale + ')';
-          const frames = [{transform: start, opacity: reveal ? 0 : 1, offset: 0}];
-          if (reveal) frames.push({transform: start, opacity: 0, offset: reveal},
-            {transform: start, opacity: 1, offset: reveal + .12});
-          frames.push({transform: start, opacity: 1, offset: .68, easing: 'cubic-bezier(.55,.02,.18,1)'},
-            {transform: 'translate(0,0) scale(1)', opacity: 1, offset: 1});
-          introAnimations.push(element.animate(frames, {duration: 3020, fill: 'both'}));
-        }
-        content.inert = true;
-        crest.disabled = true;
-        shield.classList.add('assembling');
-        root.classList.add('positioned');
-        introTimers.push(setTimeout(() => root.classList.add('unfold'), 2140));
-        introTimers.push(setTimeout(() => finishIntro(), 3050));
-      }
-
-      crest.addEventListener('click', pulseShield);
-      replayIntro.addEventListener('click', () => {
-        if (reduced.matches || replayIntro.disabled || root.classList.contains('opening')) return;
-        clearPulse();
-        root.classList.add('opening');
-        manualIntro = true;
-        byId('skip').focus({preventScroll: true});
-        try { startIntro(); } catch { finishIntro(true); }
-      });
-      byId('show').addEventListener('click', () => {
-        const show = password.type === 'password';
-        password.type = show ? 'text' : 'password';
-        const label = show ? 'Hide password' : 'Show password';
-        byId('show').setAttribute('aria-label', label);
-        byId('show').title = label;
-        byId('slash').toggleAttribute('hidden', !show);
-      });
-      try {
-        const saved = localStorage.getItem(emailKey);
-        if (saved) { email.value = saved; remember.checked = true; }
-      } catch {}
-      remember.addEventListener('change', () => {
-        if (!remember.checked) {
-          try { localStorage.removeItem(emailKey); } catch {}
-        }
-      });
-      login.addEventListener('submit', event => {
-        event.preventDefault();
-        if (remember.checked) {
-          try { localStorage.setItem(emailKey, email.value.trim()); } catch {}
-        }
-        notice.textContent = 'Sign-in preview complete. Authentication is not connected.';
-        pulseShield();
-      });
-      function displayRecovery(open) {
-        login.hidden = open;
-        recovery.hidden = !open;
-        notice.textContent = '';
-        heading.textContent = open ? 'Reset password' : 'Sign in';
-        document.title = heading.textContent + ' · Sentinel';
-        if (open) byId('reset-email').value = email.value;
-        const visibleForm = open ? recovery : login;
-        (open ? login : recovery).classList.remove('swap-in');
-        visibleForm.classList.add('swap-in');
-        heading.focus({preventScroll: true});
-      }
-      byId('forgot').addEventListener('click', () => displayRecovery(true));
-      byId('back').addEventListener('click', () => displayRecovery(false));
-      recovery.addEventListener('submit', event => {
-        event.preventDefault();
-        notice.textContent = 'Reset preview complete. Email delivery is not connected.';
-        pulseShield();
-      });
-      content.addEventListener('input', () => { notice.textContent = ''; });
-      try { startIntro(); } catch { finishIntro(); }
-    })();
-  </script>
+  <script src="/sentinel.js"></script>
 </body>
 </html>
